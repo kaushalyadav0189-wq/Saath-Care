@@ -1,0 +1,535 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Minimal non-PII user account profile and role metadata for SaathCare.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "admin"]
+        },
+        "accountStatus": {
+          "type": "string",
+          "enum": ["active", "deactivated"]
+        },
+        "nriCountry": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastLoginAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "role", "accountStatus", "createdAt", "lastLoginAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "PII and notification preferences strictly isolated to the owner and admins.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "whatsappNumber": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "cityAbroad": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "emailReports": {
+          "type": "boolean"
+        },
+        "whatsappReports": {
+          "type": "boolean"
+        },
+        "emergencyAlerts": {
+          "type": "boolean"
+        },
+        "themePreference": {
+          "type": "string",
+          "enum": ["light", "dark", "system"]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "emailReports", "whatsappReports", "emergencyAlerts", "themePreference", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted administrator grant record.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "grantedAt"]
+    },
+    "ParentProfile": {
+      "title": "ParentProfile",
+      "description": "Ageing parent care profile managed by an NRI child.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "age": {
+          "type": "number"
+        },
+        "relationship": {
+          "type": "string",
+          "enum": ["Mother", "Father", "Both Parents", "Guardian"]
+        },
+        "city": {
+          "type": "string",
+          "enum": ["Bengaluru", "Delhi NCR", "Hyderabad", "Pune"]
+        },
+        "neighborhood": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "address": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 250
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 25
+        },
+        "primaryConditions": {
+          "type": "array"
+        },
+        "preferredHospital": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "planTier": {
+          "type": "string",
+          "enum": ["essential_2499", "standard_3499", "comprehensive_4499"]
+        },
+        "assignedPartnerName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "careStatus": {
+          "type": "string",
+          "enum": ["onboarding", "active", "paused"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "fullName",
+        "age",
+        "relationship",
+        "city",
+        "neighborhood",
+        "address",
+        "phone",
+        "primaryConditions",
+        "planTier",
+        "careStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CareRequest": {
+      "title": "CareRequest",
+      "description": "On-ground care request: doctor escort, medicine delivery, routine errand, or emergency coordination.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "parentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "parentName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "type": {
+          "type": "string",
+          "enum": ["doctor_escort", "medicine_delivery", "routine_errand", "emergency_coordination"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 800
+        },
+        "scheduledDate": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 40
+        },
+        "urgency": {
+          "type": "string",
+          "enum": ["routine", "priority", "urgent"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["requested", "assigned", "in_progress", "completed", "cancelled"]
+        },
+        "partnerNotes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "parentId",
+        "parentName",
+        "type",
+        "title",
+        "description",
+        "scheduledDate",
+        "urgency",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VisitReport": {
+      "title": "VisitReport",
+      "description": "Photo-backed visit report with vitals summary, prescription checks, and two-sided ratings.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "parentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "parentName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "partnerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "visitDate": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 40
+        },
+        "visitType": {
+          "type": "string",
+          "enum": ["monthly_checkin", "doctor_escort", "medicine_drop", "errand"]
+        },
+        "vitalsSummary": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "prescriptionsChecked": {
+          "type": "boolean"
+        },
+        "rxIssueCaught": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "summaryNotes": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1200
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "familyRating": {
+          "type": "number"
+        },
+        "parentRating": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["published", "reviewed"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "parentId",
+        "parentName",
+        "partnerName",
+        "visitDate",
+        "visitType",
+        "prescriptionsChecked",
+        "summaryNotes",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "In-app notification for an authenticated user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "message": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 400
+        },
+        "category": {
+          "type": "string",
+          "enum": ["visit_report", "verification", "request_update", "emergency", "system"]
+        },
+        "read": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "title", "message", "category", "read", "createdAt"]
+    },
+    "Consultation": {
+      "title": "Consultation",
+      "description": "20-minute care-plan consultation booking.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nriName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "nriCountry": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "parentCity": {
+          "type": "string",
+          "enum": ["Bengaluru", "Delhi NCR", "Hyderabad", "Pune"]
+        },
+        "preferredSlot": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "status": {
+          "type": "string",
+          "enum": ["scheduled", "completed", "cancelled"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "nriName", "email", "nriCountry", "parentCity", "preferredSlot", "status", "createdAt", "updatedAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Audit log of key user and admin actions for operational visibility.",
+      "type": "object",
+      "properties": {
+        "actorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "action": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "targetType": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "targetId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "details": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["actorUid", "action", "targetType", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "User account status and non-PII display profile."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "PII fields (email, phone, WhatsApp, preferences) restricted to owner and admins."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Explicit administrator privileges table."
+    },
+    "/parents/{parentId}": {
+      "schema": { "$ref": "#/entities/ParentProfile" },
+      "description": "Parent care profiles owned by the NRI child."
+    },
+    "/careRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/CareRequest" },
+      "description": "Doctor escorts, medicine deliveries, errands, and emergency requests."
+    },
+    "/visitReports/{reportId}": {
+      "schema": { "$ref": "#/entities/VisitReport" },
+      "description": "Photo-backed visit reports and two-sided ratings."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/NotificationItem" },
+      "description": "In-app notifications scoped to ownerId."
+    },
+    "/consultations/{consultationId}": {
+      "schema": { "$ref": "#/entities/Consultation" },
+      "description": "20-minute care plan consultations."
+    },
+    "/activityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "System and admin activity audit records."
+    }
+  }
+}

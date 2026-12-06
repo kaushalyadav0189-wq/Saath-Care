@@ -1,0 +1,473 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Hardened Primitives
+    // -------------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'kaushal.0251mba753@dgu.ac.in'
+      );
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    // -------------------------------------------------------------------------
+    // Validation Blueprints (Anti-Update-Gap)
+    // -------------------------------------------------------------------------
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'accountStatus', 'createdAt', 'lastLoginAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'role', 'accountStatus', 'nriCountry', 'createdAt', 'lastLoginAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isValidString(data.displayName, 1, 100)
+        && isValidOptionalString(data, 'photoURL', 500)
+        && data.role in ['user', 'admin']
+        && data.accountStatus in ['active', 'deactivated']
+        && isValidOptionalString(data, 'nriCountry', 60)
+        && data.createdAt is timestamp
+        && data.lastLoginAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data) {
+      return data.keys().hasAll(['uid', 'email', 'emailReports', 'whatsappReports', 'emergencyAlerts', 'themePreference', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'phone', 'whatsappNumber', 'cityAbroad', 'emailReports', 'whatsappReports', 'emergencyAlerts', 'themePreference', 'updatedAt'])
+        && isValidId(data.uid)
+        && isValidString(data.email, 3, 160)
+        && isValidOptionalString(data, 'phone', 30)
+        && isValidOptionalString(data, 'whatsappNumber', 30)
+        && isValidOptionalString(data, 'cityAbroad', 80)
+        && data.emailReports is bool
+        && data.whatsappReports is bool
+        && data.emergencyAlerts is bool
+        && data.themePreference in ['light', 'dark', 'system']
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'email', 'grantedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'grantedAt'])
+        && isValidId(data.uid)
+        && isValidString(data.email, 3, 160)
+        && data.grantedAt is timestamp;
+    }
+
+    function isValidParent(data) {
+      return data.keys().hasAll([
+          'ownerId', 'fullName', 'age', 'relationship', 'city',
+          'neighborhood', 'address', 'phone', 'primaryConditions',
+          'planTier', 'careStatus', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'fullName', 'age', 'relationship', 'city',
+          'neighborhood', 'address', 'phone', 'primaryConditions',
+          'preferredHospital', 'planTier', 'assignedPartnerName',
+          'careStatus', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidString(data.fullName, 2, 100)
+        && data.age is number && data.age >= 50 && data.age <= 115
+        && data.relationship in ['Mother', 'Father', 'Both Parents', 'Guardian']
+        && data.city in ['Bengaluru', 'Delhi NCR', 'Hyderabad', 'Pune']
+        && isValidString(data.neighborhood, 2, 100)
+        && isValidString(data.address, 5, 250)
+        && isValidString(data.phone, 6, 25)
+        && data.primaryConditions is list
+        && data.primaryConditions.size() <= 10
+        && (data.primaryConditions.size() == 0 || (data.primaryConditions[0] is string && data.primaryConditions[0].size() <= 60))
+        && isValidOptionalString(data, 'preferredHospital', 120)
+        && data.planTier in ['essential_2499', 'standard_3499', 'comprehensive_4499']
+        && isValidOptionalString(data, 'assignedPartnerName', 100)
+        && data.careStatus in ['onboarding', 'active', 'paused']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCareRequest(data) {
+      return data.keys().hasAll([
+          'ownerId', 'parentId', 'parentName', 'type', 'title',
+          'description', 'scheduledDate', 'urgency', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'parentId', 'parentName', 'type', 'title',
+          'description', 'scheduledDate', 'urgency', 'status',
+          'partnerNotes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidId(data.parentId)
+        && isValidString(data.parentName, 2, 100)
+        && data.type in ['doctor_escort', 'medicine_delivery', 'routine_errand', 'emergency_coordination']
+        && isValidString(data.title, 3, 120)
+        && isValidString(data.description, 5, 800)
+        && isValidString(data.scheduledDate, 4, 40)
+        && data.urgency in ['routine', 'priority', 'urgent']
+        && data.status in ['requested', 'assigned', 'in_progress', 'completed', 'cancelled']
+        && isValidOptionalString(data, 'partnerNotes', 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVisitReport(data) {
+      return data.keys().hasAll([
+          'ownerId', 'parentId', 'parentName', 'partnerName',
+          'visitDate', 'visitType', 'prescriptionsChecked',
+          'summaryNotes', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'parentId', 'parentName', 'partnerName',
+          'visitDate', 'visitType', 'vitalsSummary',
+          'prescriptionsChecked', 'rxIssueCaught', 'summaryNotes',
+          'photoUrl', 'familyRating', 'parentRating', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidId(data.parentId)
+        && isValidString(data.parentName, 2, 100)
+        && isValidString(data.partnerName, 2, 100)
+        && isValidString(data.visitDate, 4, 40)
+        && data.visitType in ['monthly_checkin', 'doctor_escort', 'medicine_drop', 'errand']
+        && isValidOptionalString(data, 'vitalsSummary', 200)
+        && data.prescriptionsChecked is bool
+        && isValidOptionalString(data, 'rxIssueCaught', 240)
+        && isValidString(data.summaryNotes, 5, 1200)
+        && isValidOptionalString(data, 'photoUrl', 600)
+        && (!('familyRating' in data) || (data.familyRating is number && data.familyRating >= 1 && data.familyRating <= 5))
+        && (!('parentRating' in data) || (data.parentRating is number && data.parentRating <= 5 && data.parentRating >= 1))
+        && data.status in ['published', 'reviewed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'message', 'category', 'read', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'message', 'category', 'read', 'createdAt'])
+        && isValidId(data.ownerId)
+        && isValidString(data.title, 2, 120)
+        && isValidString(data.message, 2, 400)
+        && data.category in ['visit_report', 'verification', 'request_update', 'emergency', 'system']
+        && data.read is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidConsultation(data) {
+      return data.keys().hasAll(['ownerId', 'nriName', 'email', 'nriCountry', 'parentCity', 'preferredSlot', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'nriName', 'email', 'nriCountry', 'parentCity', 'preferredSlot', 'notes', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && isValidString(data.nriName, 2, 100)
+        && isValidString(data.email, 3, 160)
+        && isValidString(data.nriCountry, 2, 60)
+        && data.parentCity in ['Bengaluru', 'Delhi NCR', 'Hyderabad', 'Pune']
+        && isValidString(data.preferredSlot, 3, 80)
+        && isValidOptionalString(data, 'notes', 500)
+        && data.status in ['scheduled', 'completed', 'cancelled']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll(['actorUid', 'action', 'targetType', 'createdAt'])
+        && data.keys().hasOnly(['actorUid', 'actorEmail', 'action', 'targetType', 'targetId', 'details', 'createdAt'])
+        && isValidId(data.actorUid)
+        && isValidOptionalString(data, 'actorEmail', 160)
+        && isValidString(data.action, 2, 80)
+        && isValidString(data.targetType, 2, 60)
+        && isValidOptionalString(data, 'targetId', 128)
+        && isValidOptionalString(data, 'details', 300)
+        && data.createdAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Rules
+    // -------------------------------------------------------------------------
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId)
+        && isSignedIn()
+        && isValidUser(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().lastLoginAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(userId) && incoming().uid == request.auth.uid && incoming().role == 'user' && incoming().accountStatus == 'active') ||
+          isAdmin()
+        );
+
+      allow update: if isValidId(userId)
+        && isSignedIn()
+        && isValidUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().accountStatus == existing().accountStatus
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'nriCountry', 'lastLoginAt', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+        allow create: if isValidId(userId) && isValidId(docId)
+          && isSignedIn()
+          && (isOwner(userId) || isAdmin())
+          && isValidUserPrivate(incoming())
+          && incoming().uid == userId
+          && incoming().updatedAt == request.time;
+
+        allow update: if isValidId(userId) && isValidId(docId)
+          && isSignedIn()
+          && (isOwner(userId) || isAdmin())
+          && isValidUserPrivate(incoming())
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'email', 'phone', 'whatsappNumber', 'cityAbroad',
+            'emailReports', 'whatsappReports', 'emergencyAlerts',
+            'themePreference', 'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isAdmin() && isValidAdminRecord(incoming()) && incoming().uid == userId && incoming().grantedAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /parents/{parentId} {
+      allow get: if isValidId(parentId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(parentId)
+        && isVerifiedUser()
+        && isValidParent(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (incoming().ownerId == request.auth.uid && incoming().careStatus == 'onboarding') ||
+          isAdmin()
+        );
+
+      allow update: if isValidId(parentId)
+        && isVerifiedUser()
+        && isValidParent(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'fullName', 'age', 'relationship', 'city', 'neighborhood',
+              'address', 'phone', 'primaryConditions', 'preferredHospital',
+              'planTier', 'careStatus', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(parentId) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /careRequests/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(requestId)
+        && isVerifiedUser()
+        && isValidCareRequest(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/parents/$(incoming().parentId))
+        && (
+          (
+            incoming().ownerId == request.auth.uid
+            && incoming().status == 'requested'
+            && get(/databases/$(database)/documents/parents/$(incoming().parentId)).data.ownerId == request.auth.uid
+          ) ||
+          isAdmin()
+        );
+
+      allow update: if isValidId(requestId)
+        && isVerifiedUser()
+        && isValidCareRequest(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().parentId == existing().parentId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid
+            && existing().status in ['requested', 'assigned', 'in_progress']
+            && incoming().status == 'cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(requestId) && isAdmin();
+    }
+
+    match /visitReports/{reportId} {
+      allow get: if isValidId(reportId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(reportId)
+        && isVerifiedUser()
+        && isValidVisitReport(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/parents/$(incoming().parentId))
+        && (
+          isAdmin() ||
+          (
+            incoming().ownerId == request.auth.uid
+            && get(/databases/$(database)/documents/parents/$(incoming().parentId)).data.ownerId == request.auth.uid
+          )
+        );
+
+      allow update: if isValidId(reportId)
+        && isVerifiedUser()
+        && isValidVisitReport(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().parentId == existing().parentId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid
+            && existing().status == 'published'
+            && incoming().status in ['published', 'reviewed']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['familyRating', 'parentRating', 'status', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(reportId) && isAdmin();
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(notificationId)
+        && isSignedIn()
+        && isValidNotification(incoming())
+        && incoming().createdAt == request.time
+        && (incoming().ownerId == request.auth.uid || isAdmin());
+
+      allow update: if isValidId(notificationId)
+        && isSignedIn()
+        && isValidNotification(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['read'])
+          )
+        );
+
+      allow delete: if isValidId(notificationId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /consultations/{consultationId} {
+      allow get: if isValidId(consultationId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(consultationId)
+        && isVerifiedUser()
+        && isValidConsultation(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (incoming().ownerId == request.auth.uid && incoming().status == 'scheduled') ||
+          isAdmin()
+        );
+
+      allow update: if isValidId(consultationId)
+        && isVerifiedUser()
+        && isValidConsultation(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid
+            && existing().status == 'scheduled'
+            && incoming().status == 'cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(consultationId) && isAdmin();
+    }
+
+    match /activityLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId)
+        && isSignedIn()
+        && isValidActivityLog(incoming())
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+  }
+}

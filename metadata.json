@@ -1,0 +1,6 @@
+{
+  "name": "SaathCare",
+  "description": "On-ground care and support platform for the parents of NRI families in India.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
